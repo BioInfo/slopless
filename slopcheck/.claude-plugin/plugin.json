@@ -1,0 +1,9 @@
+{
+  "name": "slopcheck",
+  "version": "0.1.0",
+  "description": "Flags common AI-writing tells (stock phrases, sycophancy, forced contrasts, triads, uniform rhythm) in Markdown and text files after every write, so the model revises before you read it.",
+  "author": {
+    "name": "BioInfo",
+    "url": "https://github.com/BioInfo"
+  }
+}

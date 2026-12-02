@@ -1,0 +1,22 @@
+name: False positive
+description: slopcheck flagged a line that reads fine.
+labels: [slopcheck, false-positive]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: The text
+      description: Paste the flagged sentence with a line or two around it. Remove anything private first.
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id
+      description: The id in brackets from the slopcheck output, e.g. `[filler]`.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it reads fine
