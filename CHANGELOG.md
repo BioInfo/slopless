@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The `slopcheck` and `delegation-drift` plugins are now 0.1.1, so installed copies can update. The hooks are copied by hand: copy `hooks/` again to get their fixes.
+
 ### Fixed
 
 - **`hooks/block-rm-rf.py`** missed the command inside a loop or an `if`, through `find -exec`, as `/bin/rm`, and with split or mixed flags such as `-v -rf`, `--recursive -f` and `-r --force`.
