@@ -107,6 +107,22 @@ class Exemptions(unittest.TestCase):
     def test_fenced_code(self):
         self.assertNotIn("W01", self.ids("Intro.\n\n```\nWe delve into it.\n```\n"))
 
+    def test_longer_fence_holds_a_shorter_one(self):
+        self.assertNotIn("W01", self.ids("````md\n```py\nWe delve into it.\n```\n````\n"))
+
+    def test_text_after_a_fence_is_scanned(self):
+        for block in ("```\ncode\n```", "```\n```", "````md\n```\ncode\n```\n````", "```code``` runs."):
+            self.assertIn("W01", self.ids(block + "\n\nWe delve into it.\n"), block)
+
+    def test_byte_order_mark_before_frontmatter(self):
+        self.assertNotIn("W01", self.ids("\ufeff---\ntitle: We delve into it\n---\n\nBody.\n"))
+
+    def test_curly_apostrophes_match_like_straight_ones(self):
+        for text in ("You're absolutely right, that broke.\n", "Let's dive in now.\n",
+                     "It's not just about speed. It's about reliability.\n"):
+            self.assertTrue(self.ids(text), text)
+            self.assertEqual(self.ids(text), self.ids(text.replace("'", "’")))
+
     def test_inline_code(self):
         self.assertNotIn("W01", self.ids("Run `delve --all` now.\n"))
 

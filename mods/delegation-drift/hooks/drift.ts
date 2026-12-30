@@ -7,8 +7,9 @@ export const resets = (tool: string): boolean => DISPATCHERS.has(tool)
 export const counts = (tool: string): boolean => ACTION_TOOLS.has(tool)
 
 // until/while around a sleep of five seconds or more, the shape that holds the session.
+// A sleep after the loop's own `done` is outside it.
 export const isPollLoop = (command: string): boolean =>
-  /\b(until|while)\b[\s\S]*\bsleep\s+([5-9]|\d{2,})\b/.test(command)
+  /\b(until|while)\b(?:(?![;\n]\s*done\b)[\s\S])*\bsleep\s+([5-9]|\d{2,})\b/.test(command)
 
 export const nudge = (count: number): string | undefined =>
   count > 0 && count % STEP === 0

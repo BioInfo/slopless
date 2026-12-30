@@ -9,8 +9,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Guard controls, both directions
@@ -29,5 +29,10 @@ jobs:
         run: |
           python3 slopcheck/slopcheck.py --selftest
           python3 slopcheck/test_slopcheck.py
+      - name: statusline survives malformed input
+        run: |
+          for j in '[]' 'junk' '{"cost":{"total_cost_usd":"x"}}'; do
+            out=$(echo "$j" | python3 statusline.py) && [ -n "$out" ] || exit 1
+          done
       - name: settings.json parses
         run: python3 -m json.tool settings.json > /dev/null

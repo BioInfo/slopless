@@ -17,6 +17,7 @@ the container could not even recreate its runtime), and every tmux session.
 WHAT IT BLOCKS:
   - kill -9 -1234          (literal negative pid = process group)
   - sudo kill -9 -$PGID    (unresolved: the value is exactly what bites you)
+  - kill -9 -"$PGID", kill -9 -- "-$PGID"
   - kill -9 -$(ps -o pgid= -p $p)
   - kill -- -1234
   - the real incident shape: `; do sudo kill -9 -$(...)`  <- shell keywords ok
@@ -58,7 +59,7 @@ except Exception:
 KILL_AT_CMD_POS = re.compile(
     r"(?:^|[\n;&|(`])\s*"
     r"(?:(?:sudo|xargs|do|then|else|nohup|time|command|eval|exec)\s+(?:-\S+\s+)*)*"
-    r"\bkill\b",
+    r"(?:/[\w./-]*/|\\)?\bkill\b",
 )
 # NOT re.I, deliberately. A real shell `kill` is lowercase; `KILL` and `Kill` are
 # constants and enum members. Case-insensitivity made `(KILL, 'ssh h "kill -9 -1"')`
@@ -90,7 +91,8 @@ def inside_quotes(text: str, idx: int) -> bool:
 
 
 def targets_a_group(argstr: str) -> bool:
-    tokens = argstr.split()
+    # Quotes do not change the target: `kill -9 -"$PGID"` is still a group.
+    tokens = argstr.replace('"', "").replace("'", "").split()
     seen_signal = False
     seen_ddash = False
     for i, tok in enumerate(tokens):

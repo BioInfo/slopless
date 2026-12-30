@@ -9,6 +9,7 @@ test('poll loops: deny and allow cases', () => {
   expect(isPollLoop('for i in 1 2 3; do echo $i; done')).toBe(false)
   expect(isPollLoop('git log --since="until yesterday" | head')).toBe(false)
   expect(isPollLoop('while read -r l; do echo "$l"; done < f.txt')).toBe(false)
+  expect(isPollLoop('while read -r l; do echo "$l"; done < f.txt; sleep 10; date')).toBe(false)
 })
 
 test('nudge fires on every tenth call only', () => {

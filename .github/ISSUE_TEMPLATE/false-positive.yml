@@ -13,7 +13,7 @@ body:
     id: rule
     attributes:
       label: Rule id
-      description: The id in brackets from the slopcheck output, e.g. `[filler]`.
+      description: The id in brackets from the slopcheck output, e.g. `[W23]`.
     validations:
       required: true
   - type: textarea

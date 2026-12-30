@@ -40,13 +40,31 @@ guard to its old scope rather than wedging Bash.
 """
 import re
 
+# A command position: the start, or after a separator, plus the prefixes that run
+# the next word as a command (`sudo sh -c`, `do ssh`).
+_START = (
+    r"""(?:^|[\n;&|(])\s*"""
+    r"""(?:(?:sudo|do|then|else|nohup|time|command|exec)\s+(?:-\S+\s+)*)*"""
+    r"""(?:/[\w./-]*/)?"""
+)
+_QUOTED = r"""(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')"""
+# ssh flags that take a value (`-p 22`, `-J bastion`, `-o Name=x`), then the rest.
+# The two forms exclude each other, so a long flag list cannot backtrack.
+_SSH_VALUE = r"""-[A-Za-z]*[BbcDEeFIiJLlmOopQRSWw]\s"""
+_SSH_FLAGS = (
+    r"""(?:(?:""" + _SSH_VALUE + r"""+(?:"[^"]*"|'[^']*'|[^\s"']\S*)"""
+    r"""|(?!""" + _SSH_VALUE + r""")-\S+)\s+)*"""
+)
+_SH_FLAGS = r"""(?:(?:[-+]o\s+\S+|(?![-+]o\s|-[a-z]*c\s)[-+]\S+)\s+)*"""
+
 EXEC_RX = re.compile(
-    r"""(?:^|[\n;&|(]\s*)(?:ssh|exe\s+ssh)\s+\S+\s+(?:-\S+\s+)*"""
-    r"""(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')"""
-    r"""|(?:^|[\n;&|(]\s*)(?:ba|z|d|k)?sh\s+-c\s+"""
-    r"""(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')""",
+    # The remote command, quoted or bare: `ssh host "cmd"`, `ssh host cmd args`.
+    _START + r"""(?:ssh|exe\s+ssh)\s+""" + _SSH_FLAGS + r"""[^\s"'-]\S*\s+""" + _SSH_FLAGS
+    + r"""(?:""" + _QUOTED + r"""|([^\s"'-][^\n;&|]*))"""
+    + r"""|""" + _START + r"""(?:ba|z|da|k|c)?sh\s+""" + _SH_FLAGS + r"""-[a-z]*c\s+""" + _QUOTED,
     re.S,
 )
+MAX_DEPTH = 5  # ceiling on executors nested inside executors
 
 
 def _inside_quotes(text, idx):
@@ -88,6 +106,10 @@ def unwrap(cmd):
     `ssh h "rm -rf /x"` peels; `echo "ssh h \\"rm -rf /x\\""` and a Python literal
     holding the same text do not.
     """
+    return _unwrap(cmd, MAX_DEPTH)
+
+
+def _unwrap(cmd, depth):
     out = [cmd]
     try:
         for m in EXEC_RX.finditer(cmd):
@@ -99,7 +121,9 @@ def unwrap(cmd):
                 continue
             inner = next((g for g in m.groups() if g), None)
             if inner:
-                out.append(inner.replace('\\"', '"').replace("\\'", "'"))
+                inner = inner.replace('\\"', '"').replace("\\'", "'")
+                # An executor can hold another one: ssh host "sh -c '...'".
+                out += _unwrap(inner, depth - 1) if depth > 1 else [inner]
     except Exception:
         return [cmd]
     return out

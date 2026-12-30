@@ -237,7 +237,11 @@ def main():
         width = int(os.environ.get("COLUMNS", "0")) or 200
     except ValueError:
         width = 200
-    line = render(build(d), width - 2)
+    try:
+        segs = build(d)
+    except Exception:
+        segs = build({})  # a field of the wrong type: show just the directory
+    line = render(segs, width - 2)
     if line:
         print(line)
 

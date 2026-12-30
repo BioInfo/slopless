@@ -41,8 +41,11 @@ HOOK_MAX_HITS = 15
 # ---------------------------------------------------------------------------
 
 _FRONTMATTER = re.compile(r"\A---[ \t]*\n.*?\n---[ \t]*(?:\n|\Z)", re.S)
-_FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1[^\n]*$", re.S | re.M)
-_UNCLOSED_FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*\Z", re.S | re.M)
+# As in CommonMark: a fence closes on a run at least as long as the one that opened
+# it, and a backtick fence has no other backtick on its opening line.
+_FENCE_OPEN = r"^[ \t]*(`{3,}(?=[^`\n]*\n)|~{3,}(?!~))[^\n]*\n"
+_FENCE = re.compile(_FENCE_OPEN + r".*?^[ \t]*\1[`~]*[ \t]*$", re.S | re.M)
+_UNCLOSED_FENCE = re.compile(_FENCE_OPEN + r".*\Z", re.S | re.M)
 _INLINE_CODE = re.compile(r"`[^`\n]+`")
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 _URL = re.compile(r"\bhttps?://[^\s)>\]]+|\bwww\.[^\s)>\]]+")
@@ -56,7 +59,8 @@ def _blank(m: re.Match) -> str:
 
 def exempt(text: str) -> str:
     """Blank every span that is not the author's prose. Offsets are preserved."""
-    text = text.replace("\r\n", "\n")
+    text = text.removeprefix("\ufeff").replace("\r\n", "\n")
+    text = text.replace("’", "'")  # the patterns are written with a straight apostrophe
     text = _FRONTMATTER.sub(_blank, text)
     text = _FENCE.sub(_blank, text)
     text = _UNCLOSED_FENCE.sub(_blank, text)
@@ -653,7 +657,7 @@ def check_uniform_rhythm(pars, _lines):
 _FORCED = [
     re.compile(r"\bnot only\b[^.]{0,60}\bbut (?:also )?\b", re.I),
     re.compile(r"\bis not\b[^.]{0,50}[.,]\s*(?:It|That) is\b"),
-    re.compile(r"\b(?:is|was|it'?s)\s+n[o']t\s+(?:just|merely|simply|only)\b[^.]{0,50}\bit'?s\b", re.I),
+    re.compile(r"\b(?:is|was|it'?s)\s*n[o']t\s+(?:just|merely|simply|only)\b[^.]{0,50}\bit'?s\b", re.I),
     re.compile(r"\b(?:is|are|was|were|it'?s|that'?s)\s+n[o']t\b[^.]{0,60},\s*but\b", re.I),
     re.compile(r"\b(?:is|are|was|were|it'?s|this|that)\s*n[o']t\s+(?:(?:just|only|simply|merely|really)\s+)?about\b[^.]{0,60}[.;]\s*"
                r"(?:It'?s|That'?s|They'?re|It is)\s+(?:really\s+)?about\b", re.I),
@@ -911,6 +915,7 @@ STRUCT_FAMILIES = [
            pos=["It is not a memory leak, but a locking bug.",
                 "This is not about speed. It's about cost.",
                 "It's not just about speed. It's about reliability.",
+                "This isn't just a cache, it's a platform.",
                 "The outage is not the database. It is the deploy script."],
            neg=["The job is not slow because it is broken.",
                 "We used one tool rather than two."]),
@@ -1013,6 +1018,7 @@ def format_hit(path: str, h: dict) -> str:
 
 _EXEMPT_PROBES = [
     ("fenced code", "Intro line.\n\n```\nWe delve into it.\n```\n"),
+    ("nested fence", "Intro line.\n\n````md\n```\nWe delve into it.\n```\n````\n"),
     ("tilde fence", "Intro line.\n\n~~~\nWe delve into it.\n~~~\n"),
     ("inline code", "Run `delve --all` to start.\n"),
     ("blockquote", "> We delve into it.\n"),

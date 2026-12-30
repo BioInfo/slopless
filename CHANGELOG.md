@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`hooks/block-rm-rf.py`** missed the command inside a loop or an `if`, through `find -exec`, as `/bin/rm`, and with split or mixed flags such as `-v -rf`, `--recursive -f` and `-r --force`.
+- **`hooks/block-kill-pgid.py`** missed a quoted group, `kill -9 -"$PGID"`, and `/bin/kill`.
+- **`hooks/exec_unwrap.py`** missed ssh with flags that take a value (`-J bastion`, `-p 22`), an unquoted remote command, `bash -lc`, `sudo sh -c`, `dash -c`, and one wrapper inside another.
+- **`hooks/test_public_guards.py`** replayed your past commands cut off at the first quote. It now replays them whole.
+- **slopcheck** missed most phrases with an apostrophe when the draft used curly ones, and missed "isn't just X, it's Y". It also scanned code inside a four-backtick fence, stopped scanning after a line that starts with inline triple backticks, and scanned frontmatter after a byte order mark.
+- **`statusline.py`** printed a traceback instead of the directory when a field had the wrong type.
+- **`delegation-drift`** refused a loop followed by an unrelated `sleep`.
+
 ## v2.1.0 (2026-12-02)
 
 slopcheck: the anti-slop rules now come with a linter that checks what the model wrote.

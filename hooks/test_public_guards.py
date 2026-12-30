@@ -87,6 +87,13 @@ for cmd in [
     "cd /tmp && rm -rf build",
     "make clean; rm -rf dist",
     "find . -name node_modules | xargs rm -rf",
+    "find . -name node_modules -exec rm -rf {} +",
+    "rm -v -rf /tmp/x",
+    "rm --recursive -f /tmp/x",
+    "rm -r --force /tmp/x",
+    "/bin/rm -rf /tmp/x",
+    "for d in a b; do rm -rf $d; done",
+    "if [ -d dist ]; then rm -rf dist; fi",
 ]:
     check(f"deny: {cmd[:44]}", verdict(RM, cmd) == "deny")
 print()
@@ -102,6 +109,11 @@ for cmd in [
     "grep -rf patterns.txt src/",
     "echo 'do not rm -rf anything' >> NOTES.md",
     "docker system prune -f",
+    "rm -r build; tar -f x.tar -t",
+    "for f in *.log; do rm -f $f; done",
+    "find . -name '*.pyc' -exec rm -f {} +",
+    "echo 'find . -exec rm -rf {} +' >> NOTES.md",
+    "echo 'every mention of `rm -rf` in a note' >> NOTES.md",
 ]:
     check(f"allow: {cmd[:44]}", verdict(RM, cmd) == "allow")
 print()
@@ -113,6 +125,9 @@ for cmd in [
     "kill -9 -$PGID",
     "kill -9 -${PGID}",
     "kill -TERM -1",
+    'kill -9 -"$PGID"',
+    'kill -9 -- "-$PGID"',
+    "/bin/kill -9 -1",
 ]:
     check(f"deny: {cmd[:44]}", verdict(KILL, cmd) == "deny")
 print()
@@ -129,6 +144,7 @@ for cmd in [
     "pkill -f myserver",
     "pkill -9 -g 0",  # out of scope by design: `kill` is matched, `pkill` is not
     "kill -0 $$",
+    'kill -9 "$PID"',
     "echo 'kill -9 -1 is the footgun' >> NOTES.md",
 ]:
     check(f"allow: {cmd[:44]}", verdict(KILL, cmd) == "allow")
@@ -143,6 +159,14 @@ for hook, cmd in [
     (RM, 'ssh devbox "cd /srv && rm -rf cache"'),
     (KILL, 'ssh devbox "kill -9 -1"'),
     (KILL, "sh -c 'kill -9 -1'"),
+    (RM, 'ssh -J bastion devbox "rm -rf /data"'),
+    (RM, 'ssh -p 22 -o "BatchMode yes" devbox "rm -rf /data"'),
+    (RM, "ssh devbox rm -rf /data"),
+    (RM, "bash -lc 'rm -rf /data'"),
+    (RM, "sudo sh -c 'rm -rf /data'"),
+    (RM, "ssh devbox \"sh -c 'rm -rf /data'\""),
+    (KILL, 'ssh -J bastion devbox "sudo kill -9 -1"'),
+    (KILL, "ssh devbox kill -9 -1"),
 ]:
     check(f"deny wrapped: {cmd[:40]}", verdict(hook, cmd) == "deny")
 print()
@@ -152,6 +176,8 @@ for hook, cmd in [
     (RM, 'ssh devbox "ls -la /data"'),
     (RM, "sh -c 'rm stale.lock'"),
     (KILL, 'ssh devbox "kill 1234"'),
+    (RM, "ssh -p 22 devbox ls -la /data"),
+    (RM, "ssh devbox \"echo 'rm -rf /data'\""),
 ]:
     check(f"allow wrapped: {cmd[:40]}", verdict(hook, cmd) == "allow")
 print()
@@ -182,9 +208,13 @@ else:
                         rec = json.loads(line)
                     except Exception:
                         continue
-                    for item in json.dumps(rec).split('"command":')[1:]:
-                        cmd = item.strip()[1:].split('"')[0]
-                        if cmd and len(cmd) < 400:
+                    msg = rec.get("message") if isinstance(rec, dict) else None
+                    content = msg.get("content") if isinstance(msg, dict) else None
+                    for item in content if isinstance(content, list) else []:
+                        if not isinstance(item, dict) or item.get("name") != "Bash":
+                            continue
+                        cmd = (item.get("input") or {}).get("command")
+                        if isinstance(cmd, str) and 0 < len(cmd) < 400:
                             seen.add(cmd)
         except OSError:
             continue
